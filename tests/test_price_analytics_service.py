@@ -26,14 +26,9 @@ def db_connection():
 
 
 @pytest.fixture
-def product_id(db_connection):
-    """Create a test product."""
-    repository = ProductRepository(db_connection)
-
-    return repository.add_product(
-        product_url="https://books.toscrape.com/test-product.html",
-        product_name="Test Product",
-    )
+def product_repository(db_connection):
+    """Create a product repository."""
+    return ProductRepository(db_connection)
 
 
 @pytest.fixture
@@ -43,9 +38,21 @@ def price_repository(db_connection):
 
 
 @pytest.fixture
-def analytics_service(price_repository):
+def product_id(product_repository):
+    """Create a test product."""
+    return product_repository.add_product(
+        product_url="https://books.toscrape.com/test-product.html",
+        product_name="Test Product",
+    )
+
+
+@pytest.fixture
+def analytics_service(price_repository, product_repository):
     """Create the analytics service."""
-    return PriceAnalyticsService(price_repository)
+    return PriceAnalyticsService(
+        price_history_repository=price_repository,
+        product_repository=product_repository,
+    )
 
 
 def add_price_observation(
@@ -60,6 +67,21 @@ def add_price_observation(
         price_amount=Decimal(price),
         currency=currency,
     )
+
+
+def create_product(product_repository, name):
+    """Create an additional test product."""
+    slug = name.lower().replace(" ", "-")
+
+    return product_repository.add_product(
+        product_url=f"https://books.toscrape.com/{slug}.html",
+        product_name=name,
+    )
+
+
+# --------------------------------------------------
+# Individual product price analysis tests
+# --------------------------------------------------
 
 
 def test_analyze_product_without_history(
@@ -187,3 +209,89 @@ def test_different_currencies_raise_error(
         match="different currencies",
     ):
         analytics_service.analyze_product(product_id)
+
+
+# --------------------------------------------------
+# Multiple-product price reduction tests
+# --------------------------------------------------
+
+
+def test_get_price_reductions_returns_products_in_descending_order(
+    product_repository,
+    price_repository,
+    analytics_service,
+):
+    product_a = create_product(product_repository, "Product A")
+    product_b = create_product(product_repository, "Product B")
+    product_c = create_product(product_repository, "Product C")
+    product_d = create_product(product_repository, "Product D")
+
+    add_price_observation(price_repository, product_a, "100.00")
+    add_price_observation(price_repository, product_a, "70.00")
+
+    add_price_observation(price_repository, product_b, "80.00")
+    add_price_observation(price_repository, product_b, "65.00")
+
+    add_price_observation(price_repository, product_c, "50.00")
+    add_price_observation(price_repository, product_c, "45.00")
+
+    add_price_observation(price_repository, product_d, "40.00")
+    add_price_observation(price_repository, product_d, "50.00")
+
+    results = analytics_service.get_price_reductions()
+
+    assert [result.product_id for result in results] == [
+        product_a,
+        product_b,
+        product_c,
+    ]
+
+    assert [result.price_change for result in results] == [
+        Decimal("-30.00"),
+        Decimal("-15.00"),
+        Decimal("-5.00"),
+    ]
+
+
+def test_get_price_reductions_respects_limit(
+    product_repository,
+    price_repository,
+    analytics_service,
+):
+    product_a = create_product(product_repository, "Product A")
+    product_b = create_product(product_repository, "Product B")
+
+    add_price_observation(price_repository, product_a, "100.00")
+    add_price_observation(price_repository, product_a, "70.00")
+
+    add_price_observation(price_repository, product_b, "80.00")
+    add_price_observation(price_repository, product_b, "60.00")
+
+    results = analytics_service.get_price_reductions(limit=1)
+
+    assert len(results) == 1
+    assert results[0].product_id == product_a
+
+
+def test_get_price_reductions_returns_empty_list_when_no_reductions(
+    product_repository,
+    price_repository,
+    analytics_service,
+):
+    product_id = create_product(product_repository, "Product A")
+
+    add_price_observation(price_repository, product_id, "50.00")
+    add_price_observation(price_repository, product_id, "60.00")
+
+    results = analytics_service.get_price_reductions()
+
+    assert results == []
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_get_price_reductions_rejects_invalid_limit(
+    analytics_service,
+    limit,
+):
+    with pytest.raises(ValueError, match="positive integer"):
+        analytics_service.get_price_reductions(limit=limit)

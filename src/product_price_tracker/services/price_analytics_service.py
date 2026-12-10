@@ -5,6 +5,9 @@ from decimal import Decimal, ROUND_HALF_UP
 from product_price_tracker.database.price_history_repository import (
     PriceHistoryRepository,
 )
+from product_price_tracker.database.product_repository import (
+    ProductRepository,
+)
 
 
 @dataclass(frozen=True)
@@ -26,16 +29,18 @@ class PriceAnalysis:
 class PriceAnalyticsService:
     """Calculate analytical statistics from product price history."""
 
+
     def __init__(
         self,
         price_history_repository: PriceHistoryRepository,
-    ) -> None:
+        product_repository: ProductRepository,
+        ) -> None:
+        
         self.price_history_repository = price_history_repository
+        
+        self.product_repository = product_repository
 
-    def analyze_product(
-        self,
-        product_id: int,
-    ) -> PriceAnalysis | None:
+    def analyze_product(self,product_id: int,) -> PriceAnalysis | None:
         """
         Calculate price statistics for a product.
 
@@ -94,7 +99,7 @@ class PriceAnalyticsService:
 
         return PriceAnalysis(
             product_id=product_id,
-            currency=currencies.pop(),
+            currency=next(iter(currencies)),
             first_price=first_price,
             latest_price=latest_price,
             minimum_price=minimum_price,
@@ -104,3 +109,46 @@ class PriceAnalyticsService:
             percentage_change=percentage_change,
             observation_count=len(prices),
         )
+
+
+
+    def get_price_reductions(self,limit: int | None = None,) -> list[PriceAnalysis]:
+        """
+        Retrieve products with a reduction in their recorded prices.
+
+        Products are sorted by absolute price reduction, largest first.
+
+        Args:
+            limit: Maximum number of products to return.
+
+        Returns:
+            List of price analyses for products with reduced prices.
+
+        Raises:
+            ValueError: If limit is zero or negative.
+        """
+        if limit is not None and limit <= 0:
+            raise ValueError("Limit must be a positive integer.")
+
+        products = self.product_repository.get_all_products()
+
+        reductions: list[PriceAnalysis] = []
+
+        for product in products:
+            analysis = self.analyze_product(product["id"])
+
+            if analysis is None:
+                continue
+
+            if analysis.price_change < Decimal("0"):
+                reductions.append(analysis)
+
+        reductions.sort(
+            key=lambda analysis: abs(analysis.price_change),
+            reverse=True,
+        )
+
+        if limit is not None:
+            return reductions[:limit]
+
+        return reductions
