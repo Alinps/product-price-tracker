@@ -130,12 +130,16 @@ def main() -> None:
         raise
 
     finally:
-        if application is not None:
-            application.close()
-            logger.info("Application resources closed.")
+        try:
+            if application is not None:
+                application.close()
+                logger.info("Application resources closed.")
 
-        logger.info("Product Price Tracker stopped.")
+        except sqlite3.Error:
+            logger.exception("Failed to close application database connection.")
 
+        finally:
+            logger.info("Product Price Tracker stopped.")
 
 if __name__ == "__main__":
     main()

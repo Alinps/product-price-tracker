@@ -42,13 +42,14 @@ def track_product(
     """Collect a product URL and track its current price."""
 
     
-
+    logger.info("Starting product tracking.")
+    
     product_url = input_fn("Enter product URL: ").strip()
 
     if not product_url:
         output_fn("Product URL cannot be empty.")
         return
-    logger.info("Starting product tracking: %s", product_url)
+   
 
     result = application.monitoring_service.track_product(product_url)
 
@@ -177,8 +178,8 @@ def run_cli(
             ProductExtractionError,
             sqlite3.Error,
         ) as exc:
-            logger.warning("CLI operation failed: %s", error)
-            output_fn(f"Operation failed: {error}")
+            logger.warning("CLI operation failed: %s", exc)
+            output_fn(f"Operation failed: {exc}")
 
         except (EOFError, KeyboardInterrupt):
             output_fn("\nApplication interrupted. Exiting.")
