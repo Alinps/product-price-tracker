@@ -1,36 +1,40 @@
-
-# Virtual environment
+# Virtual environments
 .venv/
 venv/
+env/
 
 # Python cache
 __pycache__/
 *.py[cod]
-*.egg-info/
-dist/
-build/
+*$py.class
 
-# Test and coverage
+# Testing and coverage
 .pytest_cache/
 .coverage
 htmlcov/
 
-# SQLite database
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# SQLite databases
 data/*.db
 data/*.sqlite
 data/*.sqlite3
 
-# Logs
+# Application logs
 logs/*.log
+logs/*.log.*
 
 # Environment variables and secrets
 .env
 .env.*
 
-# IDE settings
+# IDE configuration
 .vscode/
 .idea/
 
-# OS files
+# Operating system files
 .DS_Store
-.github/
+Thumbs.db
