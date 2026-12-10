@@ -30,7 +30,7 @@ from product_price_tracker.services.price_analytics_service import (
 from product_price_tracker.services.reporting_service import (
     ReportingService,
 )
-
+from product_price_tracker.cli import run_cli
 
 @dataclass
 class ApplicationServices:
@@ -100,16 +100,19 @@ def create_application(db_path: str | Path = DATABASE_PATH,) -> ApplicationServi
         raise
 
 
+
+
+
 def main() -> None:
-    """Initialize the application and verify its startup."""
+    """Initialize the application and run the CLI."""
     application = create_application()
 
     try:
-        print("Product Price Tracker initialized successfully.")
-        print(f"Database: {DATABASE_PATH}")
+        run_cli(application)
     finally:
         application.close()
 
 
 if __name__ == "__main__":
     main()
+
