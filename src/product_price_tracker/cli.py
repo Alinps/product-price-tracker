@@ -9,6 +9,10 @@ import requests
 
 from product_price_tracker.services.scraper import ProductExtractionError
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 if TYPE_CHECKING:
     from product_price_tracker.main import ApplicationServices
 
@@ -36,11 +40,15 @@ def track_product(
     output_fn: OutputFunction,
 ) -> None:
     """Collect a product URL and track its current price."""
+
+    
+
     product_url = input_fn("Enter product URL: ").strip()
 
     if not product_url:
         output_fn("Product URL cannot be empty.")
         return
+    logger.info("Starting product tracking: %s", product_url)
 
     result = application.monitoring_service.track_product(product_url)
 
@@ -49,6 +57,8 @@ def track_product(
     output_fn(f"Product ID: {result.product_id}")
     output_fn(f"Current price: {result.current_price} {result.currency}")
     output_fn(f"Price status: {result.comparison.status}")
+
+    logger.info("Product tracked successfully. Product ID: %s",result.product_id,)
 
 
 def display_product_report(
@@ -158,6 +168,7 @@ def run_cli(
                 break
 
             else:
+                logger.warning("Invalid menu option entered: %s", choice)
                 output_fn("Invalid option. Please select between 1 and 5.")
 
         except (
@@ -166,7 +177,8 @@ def run_cli(
             ProductExtractionError,
             sqlite3.Error,
         ) as exc:
-            output_fn(f"Operation failed: {exc}")
+            logger.warning("CLI operation failed: %s", error)
+            output_fn(f"Operation failed: {error}")
 
         except (EOFError, KeyboardInterrupt):
             output_fn("\nApplication interrupted. Exiting.")

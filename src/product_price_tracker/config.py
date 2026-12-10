@@ -19,3 +19,5 @@ DATABASE_PATH = Path(
         str(DEFAULT_DATABASE_PATH),
     )
 )
+
+LOG_FILE = LOG_DIR / "app.log"

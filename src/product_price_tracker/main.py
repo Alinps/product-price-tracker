@@ -32,6 +32,14 @@ from product_price_tracker.services.reporting_service import (
 )
 from product_price_tracker.cli import run_cli
 
+import logging
+
+from product_price_tracker.config import LOG_FILE
+from product_price_tracker.utils.logger import setup_logger
+
+
+logger = logging.getLogger(__name__)
+
 @dataclass
 class ApplicationServices:
     """Hold initialized application dependencies."""
@@ -105,12 +113,28 @@ def create_application(db_path: str | Path = DATABASE_PATH,) -> ApplicationServi
 
 def main() -> None:
     """Initialize the application and run the CLI."""
-    application = create_application()
+
+    setup_logger(LOG_FILE)
+    logger.info("Product Price Tracker starting.")
+
+    application = None
 
     try:
+        application = create_application()
+        logger.info("Application initialized successfully.")
+
         run_cli(application)
+
+    except Exception:
+        logger.exception("Unexpected application error.")
+        raise
+
     finally:
-        application.close()
+        if application is not None:
+            application.close()
+            logger.info("Application resources closed.")
+
+        logger.info("Product Price Tracker stopped.")
 
 
 if __name__ == "__main__":
