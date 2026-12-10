@@ -16,6 +16,8 @@ from product_price_tracker.services.scraper import (
 def test_fetch_webpage_success(monkeypatch):
     class MockResponse:
         text = "<html><body>Hello</body></html>"
+        apparent_encoding = "utf-8"
+        encoding = None
 
         def raise_for_status(self):
             pass
@@ -38,6 +40,8 @@ def test_fetch_webpage_success(monkeypatch):
 
     assert html == "<html><body>Hello</body></html>"
 
+
+    
 
 def test_fetch_webpage_http_error(monkeypatch):
     def mock_get(*args, **kwargs):
@@ -298,3 +302,28 @@ def test_validate_product_url_invalid(url):
 )
 def test_validate_product_url_valid(url):
     validate_product_url(url)
+
+
+
+import requests
+from unittest.mock import patch
+
+from product_price_tracker.services.scraper import fetch_webpage
+
+
+def test_fetch_webpage_handles_utf8_encoding():
+    response = requests.Response()
+    response.status_code = 200
+    response._content = "Price: £51.77".encode("utf-8")
+    response.headers["Content-Type"] = "text/html"
+    response.encoding = "ISO-8859-1"
+
+    with patch(
+        "product_price_tracker.services.scraper.requests.get",
+        return_value=response,
+    ):
+        result = fetch_webpage(
+            "https://example.com/book"
+        )
+
+    assert result == "Price: £51.77"

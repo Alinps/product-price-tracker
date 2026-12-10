@@ -44,6 +44,9 @@ def fetch_webpage(
 
     response.raise_for_status()
 
+    if response.apparent_encoding:
+        response.encoding = response.apparent_encoding
+
     return response.text
 
 
